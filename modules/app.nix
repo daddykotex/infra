@@ -61,6 +61,12 @@ in
       description = "Shell script to append to ExecStartPre before the service starts.";
     };
 
+    restartTriggers = lib.mkOption {
+      type = lib.types.listOf lib.types.path;
+      default = [];
+      description = "Paths whose content hash should trigger a restart on rebuild. Typically the encrypted .age files for this app's secrets.";
+    };
+
     litestream = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -100,6 +106,7 @@ in
     systemd.services.${cfg.name} = {
       description = "${cfg.name} application service";
       wantedBy = [ "multi-user.target" ];
+      restartTriggers = cfg.restartTriggers;
       after = [ "network.target" ] ++ lib.optional cfg.litestream "litestream.service";
       requires = lib.optional cfg.litestream "litestream.service";
 

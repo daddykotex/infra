@@ -92,6 +92,10 @@ in
     ];
 
     binary = "${pkgs.direnv}/bin/direnv exec . ${config.services.lmah.package}/bin/lmah-server --db-url sqlite://${config.services.myLitestream.databases.lmah.path} --port ${toString lmahPort} --lmah-static-dir ${config.services.lmah.package}/static";
+    restartTriggers = [
+      ../secrets/lmah-env.age
+      ../secrets/lmah-calendar-gcp-sa-key-json.age
+    ];
     secrets = [
       {
         description = "Application environment variables";
