@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }:
 let
@@ -71,6 +72,7 @@ in
 
     services.nginx = {
       enable = true;
+      package = pkgs.nginxMainline;
       user = cfg.user;
       group = cfg.group;
       virtualHosts = lib.mapAttrs (_name: vhost: {
