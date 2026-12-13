@@ -77,7 +77,7 @@ in
     '';
     databases.lmah = {
       createGroup = true;
-      settings = { replicas = [{ url = "gs://lmah-db-replica/lmah-qa/v1"; }]; };
+      settings = { replicas = [{ url = "gs://lmah-db-replica/lmah-qa/v2"; }]; };
     };
   };
 
