@@ -2,7 +2,7 @@
 let
   domain = "box1.davidfrancoeur.com";
 
-  lmahDomain = "lmah-qa.lamarieealhonneur.com";
+  lmahDomain = "app.lamarieealhonneur.com";
   lmahPort = 3000;
   group_gcp_lmah = "gcp-lmah";
 in
@@ -77,7 +77,7 @@ in
     '';
     databases.lmah = {
       createGroup = true;
-      settings = { replicas = [{ url = "gs://lmah-db-replica/lmah-qa/v2"; }]; };
+      settings = { replicas = [{ url = "gs://lmah-db-replica/lmah/v1"; }]; };
     };
   };
 

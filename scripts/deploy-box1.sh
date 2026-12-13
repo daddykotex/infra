@@ -34,13 +34,13 @@ http_check() {
   return 1
 }
 
-test_lmah_qa() {
-  http_check "https://lmah-qa.lamarieealhonneur.com/monitoring/health"
+test_lmah_app() {
+  http_check "https://app.lamarieealhonneur.com/monitoring/health"
 }
 
 # Register tests here. Order matters (fail-fast stops at the first failure).
 TESTS=(
-  test_lmah_qa
+  test_lmah_app
 )
 
 # --- deploy ------------------------------------------------------------------
