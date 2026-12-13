@@ -47,7 +47,7 @@ TESTS=(
 
 echo ">>> Deploying to ${TARGET} ..."
 nix run nixpkgs#nixos-rebuild -- switch \
-  --fast \
+  --no-reexec \
   --flake .#box1 \
   --target-host "${TARGET}" \
   --build-host "${TARGET}"
