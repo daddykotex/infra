@@ -1,10 +1,58 @@
-{ config, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 let
   domain = "box1.davidfrancoeur.com";
 
-  lmahDomain = "app.lamarieealhonneur.com";
-  lmahPort = 3000;
   group_gcp_lmah = "gcp-lmah";
+
+  # LMAH instances. Each gets its own user, /opt/<name>, systemd unit,
+  # litestream database (+ replica), env secret, domain and release
+  # (version/hash pinned in modules/apps/<name>.json).
+  lmahInstances = {
+    lmah = {
+      domain = "app.lamarieealhonneur.com";
+      port = 3000;
+      replica = "gs://lmah-db-replica/lmah/v1";
+      envSecret = ../secrets/lmah-env.age;
+    };
+    lmah-qa = {
+      domain = "app-qa.lamarieealhonneur.com";
+      port = 3001;
+      replica = "gs://lmah-db-replica/lmah-qa/v2";
+      envSecret = ../secrets/lmah-qa-env.age;
+    };
+  };
+
+  mkLmahApp = name: inst:
+    let
+      db = config.services.myLitestream.databases.${name};
+      package = config.services.lmah.releases.${name}.package;
+    in
+    {
+      litestream = true;
+      extraGroups = [
+        group_gcp_lmah # ensure both can read the secret # TODO use different secret keys
+        db.group # ensure both can access the db
+      ];
+
+      binary = "${pkgs.direnv}/bin/direnv exec . ${package}/bin/lmah-server --db-url sqlite://${db.path} --port ${toString inst.port} --lmah-static-dir ${package}/static";
+      restartTriggers = [
+        inst.envSecret
+        ../secrets/lmah-calendar-gcp-sa-key-json.age
+      ];
+      secrets = [
+        {
+          description = "Application environment variables";
+          source = config.age.secrets."${name}-env".path;
+          target = ".env";
+        }
+
+        {
+          description = "Google Service Account keys";
+          source = config.age.secrets.lmah-calendar-gcp-sa-key-json.path;
+          target = ".gcp_lmah-calendar_sa_key.json";
+        }
+      ];
+    };
 in
 {
   imports = [
@@ -20,7 +68,7 @@ in
     enable = true;
     email = "info@davidfrancoeur.com";
     nginxGroup = "box1";
-    domains = [ domain lmahDomain ];
+    domains = [ domain ] ++ lib.mapAttrsToList (_: inst: inst.domain) lmahInstances;
   };
 
   # Nginx for SSL termination (and ACME challenges)
@@ -39,28 +87,28 @@ in
           '';
         };
       };
-      ${lmahDomain} = {
-        useACMEHost = lmahDomain;
-        forceSSL = true;
-        locations."/" = {
-          proxyPass = "http://localhost:${toString lmahPort}";
-        };
+    } // lib.mapAttrs' (_: inst: lib.nameValuePair inst.domain {
+      useACMEHost = inst.domain;
+      forceSSL = true;
+      locations."/" = {
+        proxyPass = "http://localhost:${toString inst.port}";
       };
-    };
+    }) lmahInstances;
   };
 
   # Secrets decryption through agenix
-  age.secrets.lmah-env = {
-    file = ../secrets/lmah-env.age;
+  # <name>-env: only that LMAH instance can read
+  age.secrets = lib.mapAttrs' (name: inst: lib.nameValuePair "${name}-env" {
+    file = inst.envSecret;
     mode = "400";
-    # Only LMAH can read
-    owner = "lmah";
-  };
-  age.secrets.lmah-calendar-gcp-sa-key-json = {
-    file = ../secrets/lmah-calendar-gcp-sa-key-json.age;
-    mode = "440";
-    # both litestream and LMAH can read
-    group = group_gcp_lmah;
+    owner = name;
+  }) lmahInstances // {
+    lmah-calendar-gcp-sa-key-json = {
+      file = ../secrets/lmah-calendar-gcp-sa-key-json.age;
+      mode = "440";
+      # litestream and all LMAH instances can read
+      group = group_gcp_lmah;
+    };
   };
 
   # Group that can be used for litestream and the app to have access to the GCP
@@ -75,39 +123,15 @@ in
     environmentFile = pkgs.writeText "litestream-env" ''
       GOOGLE_APPLICATION_CREDENTIALS=${config.age.secrets.lmah-calendar-gcp-sa-key-json.path}
     '';
-    databases.lmah = {
+    databases = lib.mapAttrs (_: inst: {
       createGroup = true;
-      settings = { replicas = [{ url = "gs://lmah-db-replica/lmah/v1"; }]; };
-    };
+      settings = { replicas = [{ url = inst.replica; }]; };
+    }) lmahInstances;
   };
 
-  # LMAH inventory app (version/hash pinned in modules/apps/lmah.json)
-  services.myApp = {
-    enable = true;
-    name = "lmah";
-    litestream = true;
-    extraGroups = [
-      group_gcp_lmah # ensure both can read the secret # TODO use different secret keys
-      config.services.myLitestream.databases.lmah.group # ensure both can access the db
-    ];
+  # LMAH releases (version/hash pinned in modules/apps/<name>.json)
+  services.lmah.releases = lib.mapAttrs (_: _: {}) lmahInstances;
 
-    binary = "${pkgs.direnv}/bin/direnv exec . ${config.services.lmah.package}/bin/lmah-server --db-url sqlite://${config.services.myLitestream.databases.lmah.path} --port ${toString lmahPort} --lmah-static-dir ${config.services.lmah.package}/static";
-    restartTriggers = [
-      ../secrets/lmah-env.age
-      ../secrets/lmah-calendar-gcp-sa-key-json.age
-    ];
-    secrets = [
-      {
-        description = "Application environment variables";
-        source = config.age.secrets.lmah-env.path;
-        target = ".env";
-      }
-
-      {
-        description = "Google Service Account keys";
-        source = config.age.secrets.lmah-calendar-gcp-sa-key-json.path;
-        target = ".gcp_lmah-calendar_sa_key.json";
-      }
-    ];
-  };
+  # LMAH inventory app instances
+  services.myApp = lib.mapAttrs mkLmahApp lmahInstances;
 }

@@ -28,7 +28,7 @@ On CI, a NixOS img is generated, eg: https://github.com/daddykotex/infra/release
 A NixOS box where we deploy
 - cert renewal
 - (internet facing) nginx to redirect for SSL termination and redirect to the right app - port 80 / port 443
-- (through nginx) rust webapp for lamarieealhonneur - port 3000
+- (through nginx) rust webapp for lamarieealhonneur - port 3000 (prod, app.lamarieealhonneur.com), port 3001 (qa, app-qa.lamarieealhonneur.com)
 
 ### how to
 

@@ -120,9 +120,13 @@ in
           chmod 2770 ${db.dir}
           chown litestream:${db.group} ${db.dir}
 
-          ${pkgs.litestream}/bin/litestream restore -if-db-not-exists \
+          # -if-replica-exists: a brand new (empty) replica is not an error
+          ${pkgs.litestream}/bin/litestream restore -if-db-not-exists -if-replica-exists \
             -o ${db.path} \
             ${(builtins.head db.settings.replicas).url}
+          # Nothing restored: start from an empty SQLite database (a 0-byte
+          # file is a valid empty db) so ownership/permissions below apply.
+          [ -f ${db.path} ] || touch ${db.path}
           chown litestream:${db.group} ${db.path}
           chmod 660 ${db.path}
         '') (lib.attrValues cfg.databases)}
