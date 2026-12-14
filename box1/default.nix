@@ -11,13 +11,13 @@ let
     lmah = {
       domain = "app.lamarieealhonneur.com";
       port = 3000;
-      replica = "gs://lmah-db-replica/lmah/v1";
+      replica = "gs://lmah-db-replica/lmah/v2";
       envSecret = ../secrets/lmah-env.age;
     };
     lmah-qa = {
       domain = "app-qa.lamarieealhonneur.com";
       port = 3001;
-      replica = "gs://lmah-db-replica/lmah-qa/v2";
+      replica = "gs://lmah-db-replica/lmah-qa/v3";
       envSecret = ../secrets/lmah-qa-env.age;
     };
   };
@@ -33,6 +33,12 @@ let
         group_gcp_lmah # ensure both can read the secret # TODO use different secret keys
         db.group # ensure both can access the db
       ];
+
+      # Apply pending schema migrations (embedded in the cli) before starting.
+      # The db file always exists here: litestream's pre-start restores or creates it.
+      extraPreStart = ''
+        ${package}/bin/lmah-cli migrate --db-url sqlite://${db.path}
+      '';
 
       binary = "${pkgs.direnv}/bin/direnv exec . ${package}/bin/lmah-server --db-url sqlite://${db.path} --port ${toString inst.port} --lmah-static-dir ${package}/static";
       restartTriggers = [

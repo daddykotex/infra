@@ -27,6 +27,7 @@ let
 
       installPhase = ''
         install -Dm755 server $out/bin/lmah-server
+        install -Dm755 cli $out/bin/lmah-cli
         cp -r static $out/static
       '';
 
